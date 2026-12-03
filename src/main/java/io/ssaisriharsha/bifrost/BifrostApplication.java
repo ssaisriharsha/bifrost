@@ -1,0 +1,121 @@
+package io.ssaisriharsha.bifrost;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions;
+import org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.web.servlet.function.*;
+
+import java.util.List;
+
+@SpringBootApplication
+@SuppressWarnings("rawtypes")
+public class BifrostApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(BifrostApplication.class, args);
+	}
+
+	@Bean
+	public RedisTemplate<String, String> redisTemplate(RedisConnectionFactory connectionFactory) {
+		RedisTemplate<String, String> template = new RedisTemplate<>();
+		template.setConnectionFactory(connectionFactory);
+		template.setKeySerializer(RedisSerializer.string());
+		template.setValueSerializer(RedisSerializer.string());
+		template.setHashKeySerializer(RedisSerializer.string());
+		template.setHashValueSerializer(RedisSerializer.json());
+		return template;
+	}
+
+	@Bean
+	public SecurityFilterChain sfc(HttpSecurity http, RateLimitFilter rateLimitFilter) {
+		return http
+				.authorizeHttpRequests(req->req.anyRequest().permitAll())
+				.formLogin(AbstractHttpConfigurer::disable)
+				.csrf(AbstractHttpConfigurer::disable)
+				.sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.requestCache(cache->cache.requestCache(new NullRequestCache()))
+				.addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
+				.build();
+	}
+
+	@Bean
+	public FilterRegistrationBean<RateLimitFilter> rateLimitRegistration(RateLimitFilter rateLimitFilter) {
+		FilterRegistrationBean<RateLimitFilter> registrationBean = new FilterRegistrationBean<>(rateLimitFilter);
+		registrationBean.setEnabled(false);
+		return registrationBean;
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "rate-limiter.token-bucket", name="enable", havingValue = "true")
+	public DefaultRedisScript<List> tokenBucketRedisScript() {
+		DefaultRedisScript<List> redisScript = new DefaultRedisScript<>();
+		redisScript.setResultType(List.class);
+		redisScript.setLocation(new ClassPathResource("token_bucket.lua"));
+		return redisScript;
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "rate-limiter.fixed-time-window", name="enable", havingValue = "true")
+	public DefaultRedisScript<List> fixedTimeWindowRedisScript() {
+		DefaultRedisScript<List> redisScript = new DefaultRedisScript<>();
+		redisScript.setResultType(List.class);
+		redisScript.setLocation(new ClassPathResource("sliding_window_log.lua"));
+		return redisScript;
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "rate-limiter.sliding-window-log", name="enable", havingValue = "true")
+	public DefaultRedisScript<List> slidingWindowLogRedisScript() {
+		DefaultRedisScript<List> redisScript = new DefaultRedisScript<>();
+		redisScript.setResultType(List.class);
+		redisScript.setLocation(new ClassPathResource("sliding_window_log.lua"));
+		return redisScript;
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "rate-limiter.sliding-window-counter", name = "enable", havingValue = "true", matchIfMissing = false)
+	public DefaultRedisScript<List> slidingWindowCounterRedisScript() {
+		DefaultRedisScript<List> script = new DefaultRedisScript<>();
+		script.setResultType(List.class);
+		script.setLocation(new ClassPathResource("sliding_window_counter.lua"));
+		return script;
+	}
+
+	@Bean
+	public RouterFunction<ServerResponse> registerRoutes() {
+		return RouterFunctions.route()
+				.path("/chatapp", builder
+						->{
+					builder.GET("/hello", HandlerFunctions.http())
+							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
+							.before(BeforeFilterFunctions.rewritePath("/chatapp/hello", "/test"));
+				})
+				.before(req -> ServerRequest
+						.from(req)
+						.header("x-gateway", "Bifrost")
+						.build())
+				.after((req, res)->{
+					res
+						.headers()
+						.add("x-gateway", "Bifrost");
+					return res;
+				})
+				.build();
+	}
+
+}

@@ -1,0 +1,25 @@
+rate-limiter:
+  token-bucket:
+    enable: false
+    properties:
+      capacity: 3
+      refill-rate: "#{10.0/60.0}"
+  fixed-time-window:
+    enable: false
+    properties:
+      max-requests-allowed: 2
+  sliding-window-log:
+    enable: false
+    properties:
+      max-requests-allowed: 5
+      timeframe: 10
+  sliding-window-counter:
+    enable: true
+    properties:
+      max-requests-allowed: 5
+logging:
+  level:
+    io.ssaisriharsha.api_gateway: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.cloud: DEBUG
