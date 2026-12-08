@@ -1,6 +1,9 @@
 spring:
   application:
-    name: api-gateway
+    name: bifrost
+    jwt:
+      issuer: heimdall
+      secret: 8756965ea85ff5f7b275d2f89fe0faaa41408a8cdd7bee6ed934348ac8f52765
   threads:
     virtual:
       enabled: true

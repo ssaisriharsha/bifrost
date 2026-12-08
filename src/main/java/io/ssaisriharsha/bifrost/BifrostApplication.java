@@ -1,5 +1,7 @@
 package io.ssaisriharsha.bifrost;
 
+import io.ssaisriharsha.bifrost.filters.JwtFilter;
+import io.ssaisriharsha.bifrost.filters.RateLimitFilter;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -7,6 +9,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions;
 import org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -16,6 +19,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.servlet.function.*;
@@ -42,8 +46,10 @@ public class BifrostApplication {
 	}
 
 	@Bean
-	public SecurityFilterChain sfc(HttpSecurity http, RateLimitFilter rateLimitFilter) {
+	@Order(1)
+	public SecurityFilterChain publicSfc(HttpSecurity http, RateLimitFilter rateLimitFilter, JwtFilter jwtFilter) {
 		return http
+				.securityMatcher("/*/login", "/*/signup", "/error")
 				.authorizeHttpRequests(req->req.anyRequest().permitAll())
 				.formLogin(AbstractHttpConfigurer::disable)
 				.csrf(AbstractHttpConfigurer::disable)
@@ -54,8 +60,32 @@ public class BifrostApplication {
 	}
 
 	@Bean
+	@Order(2)
+	public SecurityFilterChain sfc(HttpSecurity http, RateLimitFilter rateLimitFilter, JwtFilter jwtFilter) {
+		return http
+				.authorizeHttpRequests(req->req
+						.anyRequest().authenticated())
+				.formLogin(AbstractHttpConfigurer::disable)
+				.csrf(AbstractHttpConfigurer::disable)
+				.sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.requestCache(cache->cache.requestCache(new NullRequestCache()))
+				.addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
+				.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+				.build();
+	}
+
+
+
+	@Bean
 	public FilterRegistrationBean<RateLimitFilter> rateLimitRegistration(RateLimitFilter rateLimitFilter) {
 		FilterRegistrationBean<RateLimitFilter> registrationBean = new FilterRegistrationBean<>(rateLimitFilter);
+		registrationBean.setEnabled(false);
+		return registrationBean;
+	}
+
+	@Bean
+	public FilterRegistrationBean<JwtFilter> jwtFilterFilterRegistrationBean(JwtFilter filter) {
+		FilterRegistrationBean<JwtFilter> registrationBean = new FilterRegistrationBean<>(filter);
 		registrationBean.setEnabled(false);
 		return registrationBean;
 	}
@@ -104,6 +134,12 @@ public class BifrostApplication {
 					builder.GET("/hello", HandlerFunctions.http())
 							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
 							.before(BeforeFilterFunctions.rewritePath("/chatapp/hello", "/test"));
+				})
+				.path("/test", builder
+						-> {
+					builder.POST("/login", HandlerFunctions.http())
+							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
+							.before(BeforeFilterFunctions.rewritePath("/test/login", "/api/auth/login"));
 				})
 				.before(req -> ServerRequest
 						.from(req)

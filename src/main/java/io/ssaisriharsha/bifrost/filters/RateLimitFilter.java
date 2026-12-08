@@ -1,5 +1,6 @@
-package io.ssaisriharsha.bifrost;
+package io.ssaisriharsha.bifrost.filters;
 
+import io.ssaisriharsha.bifrost.TooManyRequestsException;
 import io.ssaisriharsha.bifrost.rate_limiters.RateLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
