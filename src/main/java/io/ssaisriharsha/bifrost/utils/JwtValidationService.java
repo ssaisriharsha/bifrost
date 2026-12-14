@@ -1,51 +1,47 @@
-package io.ssaisriharsha.bifrost;
+package io.ssaisriharsha.bifrost.utils;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.io.IOException;
+import java.security.KeyFactory;
+import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.spec.InvalidKeySpecException;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HexFormat;
 
 @Service
 public class JwtValidationService {
-    private final SecretKey secretKey;
     private final String issuer;
     private final StringRedisTemplate template;
+    private final PublicKey publicKey;
 
-    public JwtValidationService(@Value("${spring.application.jwt.secret}") String jwtSecret,
-                                @Value("${spring.application.jwt.issuer}") String issuer,
-                                StringRedisTemplate template) {
-        byte[] hexKey = HexFormat.of().parseHex(jwtSecret);
-        this.secretKey = Keys
-                .hmacShaKeyFor(hexKey);
+    public JwtValidationService(@Value("${spring.application.jwt.issuer}") String issuer,
+                                StringRedisTemplate template,
+                                @Value("${jwt.public_key.alg}")
+                                String alg,
+                                @Value("${jwt.public_key.path}")
+                                String keyPath) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+
         this.issuer = issuer;
         this.template = template;
+
+        String publicKeyText = KeyLoader.loadPublicKey(keyPath);
+        byte[] keyBytes = Decoders.BASE64.decode(publicKeyText);
+        X509EncodedKeySpec spec = new X509EncodedKeySpec(keyBytes);
+        KeyFactory factory = KeyFactory.getInstance(alg);
+        this.publicKey = factory.generatePublic(spec);
     }
-//    public String issueJWT(String username, String sid, int ver, String audience) {
-//        Instant currentTime = Instant.now();
-//        String jwt = Jwts
-//                .builder()
-//                .subject(username)
-//                .issuedAt(Date.from(currentTime))
-//                .expiration(Date.from(currentTime.plus(jwtExpiry)))
-//                .notBefore(Date.from(currentTime))
-//                .claim("sid", sid)
-//                .claim("ver", ver)
-//                .issuer(appName)
-//                .audience()
-//                .add(audience)
-//                .and()
-//                .signWith(secretKey, Jwts.SIG.HS256)
-//                .compact();
-//        return jwt;
-//    }
 
     public void validateJWT(String jwt) throws JwtException {
         Claims payload = extractClaims(jwt);
@@ -72,8 +68,8 @@ public class JwtValidationService {
 
     public Claims extractClaims(String jwt) {
         return Jwts.parser()
-                .verifyWith(secretKey)
-                .sig().clear().add(Jwts.SIG.HS256).and()
+                .verifyWith(publicKey)
+                .sig().clear().add(Jwts.SIG.RS256).and()
                 .build()
                 .parseSignedClaims(jwt)
                 .getPayload();

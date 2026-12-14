@@ -2,7 +2,7 @@ package io.ssaisriharsha.bifrost.filters;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
-import io.ssaisriharsha.bifrost.JwtValidationService;
+import io.ssaisriharsha.bifrost.utils.JwtValidationService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

@@ -17,6 +17,12 @@ rate-limiter:
     enable: true
     properties:
       max-requests-allowed: 5
+
+jwt:
+  public_key:
+    alg: rsa
+    path: /home/harsha/Desktop/bifrost/src/main/resources/public_key.pem
+
 logging:
   level:
     io.ssaisriharsha.api_gateway: DEBUG

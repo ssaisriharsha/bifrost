@@ -1,7 +1,10 @@
 package io.ssaisriharsha.bifrost;
 
+import io.jsonwebtoken.Claims;
 import io.ssaisriharsha.bifrost.filters.JwtFilter;
+import io.ssaisriharsha.bifrost.filters.LoginJwtChecker;
 import io.ssaisriharsha.bifrost.filters.RateLimitFilter;
+import io.ssaisriharsha.bifrost.utils.JwtValidationService;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -127,17 +130,29 @@ public class BifrostApplication {
 	}
 
 	@Bean
-	public RouterFunction<ServerResponse> registerRoutes() {
+	public RouterFunction<ServerResponse> registerRoutes(LoginJwtChecker jwtChecker, JwtValidationService jwtValidationService) {
 		return RouterFunctions.route()
 				.path("/chatapp", builder
 						->{
 					builder.GET("/hello", HandlerFunctions.http())
 							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
 							.before(BeforeFilterFunctions.rewritePath("/chatapp/hello", "/test"));
+					builder.path("/**", builder1 -> {
+								builder1.before(req->{
+									String jwt = req.cookies().getFirst("jwt").toString();
+									Claims claims = jwtValidationService.extractClaims(jwt);
+									String sid = claims.get("sid", String.class);
+									List<String> sidHeader = req.headers().header("sid");
+									sidHeader.clear();
+									sidHeader.add(sid);
+									return req;
+								});
+							});
 				})
 				.path("/test", builder
 						-> {
 					builder.POST("/login", HandlerFunctions.http())
+							.filter(jwtChecker.checkJwtCookies())
 							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
 							.before(BeforeFilterFunctions.rewritePath("/test/login", "/api/auth/login"));
 				})
