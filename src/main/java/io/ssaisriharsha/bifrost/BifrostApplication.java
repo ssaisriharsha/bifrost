@@ -1,6 +1,7 @@
 package io.ssaisriharsha.bifrost;
 
 import io.jsonwebtoken.Claims;
+import io.ssaisriharsha.bifrost.filters.InternalHeaderStripperFilter;
 import io.ssaisriharsha.bifrost.filters.JwtFilter;
 import io.ssaisriharsha.bifrost.filters.LoginJwtChecker;
 import io.ssaisriharsha.bifrost.filters.RateLimitFilter;
@@ -18,12 +19,14 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.servlet.function.*;
 
@@ -50,7 +53,10 @@ public class BifrostApplication {
 
 	@Bean
 	@Order(1)
-	public SecurityFilterChain publicSfc(HttpSecurity http, RateLimitFilter rateLimitFilter, JwtFilter jwtFilter) {
+	public SecurityFilterChain publicSfc(HttpSecurity http,
+										 InternalHeaderStripperFilter internalHeaderStripperFilter,
+										 RateLimitFilter rateLimitFilter,
+										 JwtFilter jwtFilter) {
 		return http
 				.securityMatcher("/*/login", "/*/signup", "/error")
 				.authorizeHttpRequests(req->req.anyRequest().permitAll())
@@ -58,13 +64,17 @@ public class BifrostApplication {
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.requestCache(cache->cache.requestCache(new NullRequestCache()))
+				.addFilterBefore(internalHeaderStripperFilter, WebAsyncManagerIntegrationFilter.class)
 				.addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
 				.build();
 	}
 
 	@Bean
 	@Order(2)
-	public SecurityFilterChain sfc(HttpSecurity http, RateLimitFilter rateLimitFilter, JwtFilter jwtFilter) {
+	public SecurityFilterChain sfc(HttpSecurity http,
+								   InternalHeaderStripperFilter internalHeaderStripperFilter,
+								   RateLimitFilter rateLimitFilter,
+								   JwtFilter jwtFilter) {
 		return http
 				.authorizeHttpRequests(req->req
 						.anyRequest().authenticated())
@@ -72,12 +82,22 @@ public class BifrostApplication {
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.requestCache(cache->cache.requestCache(new NullRequestCache()))
+				.addFilterBefore(internalHeaderStripperFilter, WebAsyncManagerIntegrationFilter.class)
 				.addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
 				.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
 				.build();
 	}
 
 
+
+	@Bean
+	public FilterRegistrationBean<InternalHeaderStripperFilter> internalHeaderStripperRegistration(
+			InternalHeaderStripperFilter internalHeaderStripperFilter) {
+		FilterRegistrationBean<InternalHeaderStripperFilter> registrationBean =
+				new FilterRegistrationBean<>(internalHeaderStripperFilter);
+		registrationBean.setEnabled(false);
+		return registrationBean;
+	}
 
 	@Bean
 	public FilterRegistrationBean<RateLimitFilter> rateLimitRegistration(RateLimitFilter rateLimitFilter) {
@@ -132,11 +152,28 @@ public class BifrostApplication {
 	@Bean
 	public RouterFunction<ServerResponse> registerRoutes(LoginJwtChecker jwtChecker, JwtValidationService jwtValidationService) {
 		return RouterFunctions.route()
-				.path("/chatapp", builder
+				.path("/flash", builder
 						->{
+					// Public endpoints are registered here without the jwt filter.
+					builder.before(BeforeFilterFunctions.uri("http://localhost:8081"));
 					builder.GET("/hello", HandlerFunctions.http())
-							.before(BeforeFilterFunctions.uri("http://localhost:8081"))
-							.before(BeforeFilterFunctions.rewritePath("/chatapp/hello", "/test"));
+							.before(BeforeFilterFunctions.rewritePath("/flash/hello", "/test"))
+
+							.POST("/login", RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
+							.before(BeforeFilterFunctions.rewritePath("/flash/login", "/api/auth/login"))
+							.filter(jwtChecker.checkJwtCookies())
+							.before(req->{
+								List<String> audienceHeader = req.headers().header("x-aud");
+								audienceHeader.clear();
+								audienceHeader.add("flash");
+								return req;
+							})
+
+							.POST("/signup", RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
+							.before(BeforeFilterFunctions.rewritePath("/flash/login", "/api/auth/signup"));
+
+
+					// Private endpoints
 					builder.path("/**", builder1 -> {
 								builder1.before(req->{
 									String jwt = req.cookies().getFirst("jwt").toString();
