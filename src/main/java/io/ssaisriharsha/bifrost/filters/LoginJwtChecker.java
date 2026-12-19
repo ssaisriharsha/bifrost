@@ -18,7 +18,7 @@ public class LoginJwtChecker {
             MultiValueMap<String, Cookie> cookies = request.cookies();
             try {
                 if(cookies.containsKey("jwt")) {
-                    jwtValidationService.validateJWT(cookies.get("jwt").toString());
+                    jwtValidationService.validateJWT(cookies.get("jwt").getFirst().getValue());
                     return ServerResponse.ok().body("Already Authenticated!");
                 }
             }
