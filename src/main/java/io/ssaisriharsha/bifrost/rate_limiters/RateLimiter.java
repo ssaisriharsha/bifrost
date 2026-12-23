@@ -1,5 +1,6 @@
 package io.ssaisriharsha.bifrost.rate_limiters;
 
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import io.ssaisriharsha.bifrost.TooManyRequestsException;
 
 /**
@@ -9,10 +10,10 @@ import io.ssaisriharsha.bifrost.TooManyRequestsException;
 
 public interface RateLimiter {
     default String constructTokenKey(String ip) {
-        return "rate_limiter:"+ip+":tokens";
+        return BifrostConstants.Redis.RATE_LIMITER_KEY_PREFIX + ip + BifrostConstants.Redis.TOKEN_KEY_SUFFIX;
     }
     default String constructTimeStampKey(String ip) {
-        return "rate_limiter:"+ip+":timestamp";
+        return BifrostConstants.Redis.RATE_LIMITER_KEY_PREFIX + ip + BifrostConstants.Redis.TIMESTAMP_KEY_SUFFIX;
     }
     void limitRequest(String ip) throws TooManyRequestsException;
 }

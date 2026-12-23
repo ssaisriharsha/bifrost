@@ -13,8 +13,8 @@ public class ExceptionResolver {
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<Map<String, Object>> handleTooManyRequestsException(Exception e) {
         Map<String, Object> resMap = new HashMap<>();
-        resMap.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
-        resMap.put("message", e.getMessage());
+        resMap.put(BifrostConstants.ResponseFields.STATUS, HttpStatus.TOO_MANY_REQUESTS.value());
+        resMap.put(BifrostConstants.ResponseFields.MESSAGE, e.getMessage());
         return ResponseEntity.status(429).body(resMap);
     }
 }

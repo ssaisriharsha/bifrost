@@ -5,8 +5,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class HelloController {
-    @GetMapping("/test/hello")
+    @GetMapping(BifrostConstants.Routes.TEST_HELLO)
     public String hello() {
-        return "hello";
+        return BifrostConstants.Messages.HELLO_RESPONSE;
     }
 }

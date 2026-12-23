@@ -2,6 +2,7 @@ package io.ssaisriharsha.bifrost.filters;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import io.ssaisriharsha.bifrost.utils.JwtValidationService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,7 +29,7 @@ public class JwtFilter extends OncePerRequestFilter {
         String jwt = null;
         if(req.getCookies()!=null) {
             for(var cookie: req.getCookies()) {
-                if(cookie.getName().equals("jwt")) {
+                if(cookie.getName().equals(BifrostConstants.Cookies.JWT)) {
                    jwt = cookie.getValue();
                 }
             }
@@ -42,7 +43,7 @@ public class JwtFilter extends OncePerRequestFilter {
             jwtService.validateJWT(jwt);
         } catch (JwtException | IllegalArgumentException e) {
             SecurityContextHolder.clearContext();
-            req.setAttribute("jwt_error", e.getMessage());
+            req.setAttribute(BifrostConstants.FilterAttributes.JWT_ERROR, e.getMessage());
             filterChain.doFilter(req, res);
             return;
         }

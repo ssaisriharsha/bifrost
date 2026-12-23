@@ -1,5 +1,6 @@
 package io.ssaisriharsha.bifrost.utils;
 
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
@@ -13,12 +14,12 @@ import java.util.Set;
 public class InternalHeaderStripper extends HttpServletRequestWrapper {
 
     private static final Set<String> INTERNAL_HEADERS = Set.of(
-            "x-aud",
-            "sid",
-            "x-username",
-            "x-gateway"
+            BifrostConstants.Headers.AUDIENCE,
+            BifrostConstants.Headers.SESSION_ID,
+            BifrostConstants.Headers.USERNAME,
+            BifrostConstants.Headers.GATEWAY
     );
-    private static final String INTERNAL_HEADER_PREFIX = "x-bifrost-";
+    private static final String INTERNAL_HEADER_PREFIX = BifrostConstants.Headers.BIFROST_PREFIX;
 
     public InternalHeaderStripper(HttpServletRequest request) {
         super(request);

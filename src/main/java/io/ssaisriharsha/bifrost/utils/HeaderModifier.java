@@ -1,6 +1,7 @@
 package io.ssaisriharsha.bifrost.utils;
 
 import io.jsonwebtoken.Claims;
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import jakarta.servlet.http.Cookie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -14,11 +15,11 @@ public class HeaderModifier {
 
     public ServerRequest addSidHeader(ServerRequest req) {
         MultiValueMap<String, Cookie> cookies = req.cookies();
-        String jwt = cookies.getFirst("jwt").getValue();
+        String jwt = cookies.getFirst(BifrostConstants.Cookies.JWT).getValue();
         Claims jwtClaims = jwtValidationService.extractClaims(jwt);
         String sid = jwtValidationService.extractSid(jwtClaims);
         return ServerRequest.from(req)
-                .header("sid", sid)
+                .header(BifrostConstants.Headers.SESSION_ID, sid)
                 .build();
     }
 }

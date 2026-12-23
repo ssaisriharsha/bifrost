@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -26,11 +27,11 @@ public class JwtValidationService {
     private final StringRedisTemplate template;
     private final PublicKey publicKey;
 
-    public JwtValidationService(@Value("${spring.application.jwt.issuer}") String issuer,
+    public JwtValidationService(@Value("${" + BifrostConstants.Properties.JWT_ISSUER + "}") String issuer,
                                 StringRedisTemplate template,
-                                @Value("${jwt.public_key.alg}")
+                                @Value("${" + BifrostConstants.Properties.JWT_PUBLIC_KEY_ALGORITHM + "}")
                                 String alg,
-                                @Value("${jwt.public_key.path}")
+                                @Value("${" + BifrostConstants.Properties.JWT_PUBLIC_KEY_PATH + "}")
                                 String keyPath) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
 
         this.issuer = issuer;
@@ -48,21 +49,22 @@ public class JwtValidationService {
         Date expiry = payload.getExpiration();
         Date notBefore = payload.getNotBefore();
         Date currentTime = Date.from(Instant.now());
-        int ver = payload.get("ver", Integer.class);
-        String sid = payload.get("sid", String.class);
+        int ver = payload.get(BifrostConstants.Jwt.CLAIM_VERSION, Integer.class);
+        String sid = payload.get(BifrostConstants.Jwt.CLAIM_SESSION_ID, String.class);
         String tokenIssuer = payload.getIssuer();
 
         int cachedVersion;
         try{
-            cachedVersion = Integer.parseInt(template.opsForValue().get("heimdall:authentication:sid:"+sid));
+            cachedVersion = Integer.parseInt(template.opsForValue().get(
+                    BifrostConstants.Redis.JWT_SESSION_VERSION_KEY_PREFIX + sid));
         } catch (NumberFormatException e) {
-            throw new JwtException("Invalid JWT");
+            throw new JwtException(BifrostConstants.Jwt.ERROR_INVALID_TOKEN);
         }
         if(expiry.before(currentTime)||
                 currentTime.before(notBefore)||
                 cachedVersion!=ver||
                 !tokenIssuer.equals(issuer)) {
-            throw new JwtException("Invalid JWT");
+            throw new JwtException(BifrostConstants.Jwt.ERROR_INVALID_TOKEN);
         }
     }
 
@@ -80,6 +82,6 @@ public class JwtValidationService {
     }
 
     public String extractSid(Claims jwtClaims) {
-        return jwtClaims.get("sid", String.class);
+        return jwtClaims.get(BifrostConstants.Jwt.CLAIM_SESSION_ID, String.class);
     }
 }

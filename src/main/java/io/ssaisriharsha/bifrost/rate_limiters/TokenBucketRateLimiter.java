@@ -1,5 +1,6 @@
 package io.ssaisriharsha.bifrost.rate_limiters;
 
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import io.ssaisriharsha.bifrost.TooManyRequestsException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +15,8 @@ import java.util.List;
 @Component
 @SuppressWarnings({"rawtypes", "unchecked"})
 @Slf4j
-@ConditionalOnProperty(prefix = "rate-limiter.token-bucket", name = "enable", havingValue = "true")
+@ConditionalOnProperty(prefix = BifrostConstants.Properties.TOKEN_BUCKET_PREFIX,
+		name = BifrostConstants.Properties.RATE_LIMITER_ENABLE, havingValue = "true")
 public class TokenBucketRateLimiter implements RateLimiter {
     public final RedisTemplate<String, String> redisTemplate;
     public final DefaultRedisScript<List> script;
@@ -23,13 +25,13 @@ public class TokenBucketRateLimiter implements RateLimiter {
 
     public TokenBucketRateLimiter(RedisTemplate<String, String> redisTemplate,
                                   DefaultRedisScript<List> script,
-                                  @Value("${rate-limiter.token-bucket.properties.capacity}") String capacity,
-                                  @Value("${rate-limiter.token-bucket.properties.refill-rate}") String refillRate) {
+                                  @Value("${" + BifrostConstants.Properties.TOKEN_BUCKET_CAPACITY + "}") String capacity,
+                                  @Value("${" + BifrostConstants.Properties.TOKEN_BUCKET_REFILL_RATE + "}") String refillRate) {
         this.redisTemplate = redisTemplate;
         this.script = script;
         this.capacity = capacity;
         this.refillRate = refillRate;
-        log.info("Initializing token bucket rate limiter");
+        log.info(BifrostConstants.Messages.INIT_TOKEN_BUCKET_LOG);
     }
 
     @Override
@@ -41,7 +43,9 @@ public class TokenBucketRateLimiter implements RateLimiter {
                 refillRate, capacity, String.valueOf(Instant.now().getEpochSecond()));
 
         String status = result.getFirst();
-        if(status.equals("allowed")) log.debug("Allowing request with ip:{}, remaining tokens:{}", ip, result.getLast());
+        if(status.equals(BifrostConstants.RateLimit.SCRIPT_STATUS_ALLOWED)) {
+            log.debug(BifrostConstants.Messages.ALLOW_TOKEN_BUCKET_LOG, ip, result.getLast());
+        }
         else throw new TooManyRequestsException();
     }
 }

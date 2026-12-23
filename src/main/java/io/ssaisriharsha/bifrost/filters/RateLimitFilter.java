@@ -1,5 +1,6 @@
 package io.ssaisriharsha.bifrost.filters;
 
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import io.ssaisriharsha.bifrost.TooManyRequestsException;
 import io.ssaisriharsha.bifrost.rate_limiters.RateLimiter;
 import jakarta.servlet.FilterChain;
@@ -32,7 +33,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             rateLimiter.limitRequest(ip);
             filterChain.doFilter(request, response);
         } catch (TooManyRequestsException e) {
-            log.debug("rejecting request with ip {}: reason:{}", ip, "Too many requests");
+            log.debug(BifrostConstants.Messages.RATE_LIMIT_REJECT_LOG, ip,
+                    BifrostConstants.Messages.TOO_MANY_REQUESTS_REASON);
             resolver.resolveException(request, response, null, e);
         }
     }

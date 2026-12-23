@@ -1,6 +1,7 @@
 package io.ssaisriharsha.bifrost.filters;
 
 import io.jsonwebtoken.JwtException;
+import io.ssaisriharsha.bifrost.BifrostConstants;
 import io.ssaisriharsha.bifrost.utils.JwtValidationService;
 import jakarta.servlet.http.Cookie;
 import lombok.RequiredArgsConstructor;
@@ -17,13 +18,13 @@ public class LoginJwtChecker {
         return ((request, next) -> {
             MultiValueMap<String, Cookie> cookies = request.cookies();
             try {
-                if(cookies.containsKey("jwt")) {
-                    jwtValidationService.validateJWT(cookies.get("jwt").getFirst().getValue());
-                    return ServerResponse.ok().body("Already Authenticated!");
+                if(cookies.containsKey(BifrostConstants.Cookies.JWT)) {
+                    jwtValidationService.validateJWT(cookies.get(BifrostConstants.Cookies.JWT).getFirst().getValue());
+                    return ServerResponse.ok().body(BifrostConstants.Messages.ALREADY_AUTHENTICATED);
                 }
             }
             catch(JwtException e) {
-                cookies.remove("jwt");
+                cookies.remove(BifrostConstants.Cookies.JWT);
             }
             next.handle(request);
             return null;
