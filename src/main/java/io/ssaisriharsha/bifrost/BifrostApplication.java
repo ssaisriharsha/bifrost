@@ -8,10 +8,10 @@ import io.ssaisriharsha.bifrost.filters.RateLimitFilter;
 import io.ssaisriharsha.bifrost.utils.HeaderModifier;
 import io.ssaisriharsha.bifrost.utils.JwtValidationService;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions;
 import org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions;
@@ -38,9 +38,9 @@ import org.springframework.web.servlet.function.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
-import java.util.Set;
 
 @SpringBootApplication
+@EnableConfigurationProperties(BifrostProperties.class)
 @SuppressWarnings("rawtypes")
 public class BifrostApplication {
 
@@ -50,7 +50,7 @@ public class BifrostApplication {
 	    this.headerModifier = headerModifier;
     }
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
 		SpringApplication.run(BifrostApplication.class, args);
 	}
 
@@ -170,72 +170,72 @@ public class BifrostApplication {
 	}
 
 	@Bean
-	public RouterFunction<ServerResponse> registerRoutes(LoginJwtChecker jwtChecker, JwtValidationService jwtValidationService) {
-		return RouterFunctions.route()
-				.path(BifrostConstants.Routes.FLASH, builder
-						->{
-					// Public endpoints are registered here without the jwt filter.
-					builder.before(BeforeFilterFunctions.uri(BifrostConstants.Routes.HEIMDALL_URI));
-					builder.GET(BifrostConstants.Routes.HELLO, HandlerFunctions.http())
-							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_HELLO,
-									BifrostConstants.Routes.TEST))
-
-							.POST(BifrostConstants.Routes.LOGIN, RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
-							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_LOGIN,
-									BifrostConstants.Routes.API_AUTH_LOGIN))
-							.filter(jwtChecker.checkJwtCookies())
-							.before(req->{
-								List<String> audienceHeader = req.headers().header(BifrostConstants.Headers.AUDIENCE);
-								audienceHeader.clear();
-								audienceHeader.add(BifrostConstants.Headers.FLASH_AUDIENCE);
-								return req;
-							})
-
-							.POST(BifrostConstants.Routes.SIGNUP, RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
-							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_LOGIN,
-									BifrostConstants.Routes.API_AUTH_SIGNUP));
-
-
-					// Private endpoints
-					builder.path(BifrostConstants.Routes.PRIVATE_PATH, builder1 -> {
-								builder1.before(req->{
-									String jwt = req.cookies().getFirst(BifrostConstants.Cookies.JWT).toString();
-									Claims claims = jwtValidationService.extractClaims(jwt);
-									String sid = claims.get(BifrostConstants.Jwt.CLAIM_SESSION_ID, String.class);
-									List<String> sidHeader = req.headers().header(BifrostConstants.Headers.SESSION_ID);
-									sidHeader.clear();
-									sidHeader.add(sid);
-									return req;
-								});
-							});
-				})
-				.path(BifrostConstants.Routes.TEST, builder
-						-> {
-					builder.POST(BifrostConstants.Routes.LOGIN, HandlerFunctions.http())
-							.filter(jwtChecker.checkJwtCookies())
-							.before(BeforeFilterFunctions.uri(BifrostConstants.Routes.HEIMDALL_URI))
-							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.TEST_LOGIN,
-									BifrostConstants.Routes.API_AUTH_LOGIN));
-				})
-				.before(req -> ServerRequest
-						.from(req)
-						.header(BifrostConstants.Headers.GATEWAY, BifrostConstants.Headers.GATEWAY_NAME)
-						.build())
-				.after((req, res)->{
-					res
-						.headers()
-						.add(BifrostConstants.Headers.GATEWAY, BifrostConstants.Headers.GATEWAY_NAME);
-					return res;
-				})
-				.build();
-	}
+//	public RouterFunction<ServerResponse> registerRoutes(LoginJwtChecker jwtChecker, JwtValidationService jwtValidationService) {
+//		return RouterFunctions.route()
+//				.path(BifrostConstants.Routes.FLASH, builder
+//						->{
+//					// Public endpoints are registered here without the jwt filter.
+//					builder.before(BeforeFilterFunctions.uri(BifrostConstants.Routes.HEIMDALL_URI));
+//					builder.GET(BifrostConstants.Routes.HELLO, HandlerFunctions.http())
+//							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_HELLO,
+//									BifrostConstants.Routes.TEST))
+//
+//							.POST(BifrostConstants.Routes.LOGIN, RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
+//							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_LOGIN,
+//									BifrostConstants.Routes.API_AUTH_LOGIN))
+//							.filter(jwtChecker.checkJwtCookies())
+//							.before(req->{
+//								List<String> audienceHeader = req.headers().header(BifrostConstants.Headers.AUDIENCE);
+//								audienceHeader.clear();
+//								audienceHeader.add(BifrostConstants.Headers.FLASH_AUDIENCE);
+//								return req;
+//							})
+//
+//							.POST(BifrostConstants.Routes.SIGNUP, RequestPredicates.accept(MediaType.APPLICATION_JSON), HandlerFunctions.http())
+//							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.FLASH_LOGIN,
+//									BifrostConstants.Routes.API_AUTH_SIGNUP));
+//
+//
+//					// Private endpoints
+//					builder.path(BifrostConstants.Routes.PRIVATE_PATH, builder1 -> {
+//								builder1.before(req->{
+//									String jwt = req.cookies().getFirst(BifrostConstants.Cookies.JWT).toString();
+//									Claims claims = jwtValidationService.extractClaims(jwt);
+//									String sid = claims.get(BifrostConstants.Jwt.CLAIM_SESSION_ID, String.class);
+//									List<String> sidHeader = req.headers().header(BifrostConstants.Headers.SESSION_ID);
+//									sidHeader.clear();
+//									sidHeader.add(sid);
+//									return req;
+//								});
+//							});
+//				})
+//				.path(BifrostConstants.Routes.TEST, builder
+//						-> {
+//					builder.POST(BifrostConstants.Routes.LOGIN, HandlerFunctions.http())
+//							.filter(jwtChecker.checkJwtCookies())
+//							.before(BeforeFilterFunctions.uri(BifrostConstants.Routes.HEIMDALL_URI))
+//							.before(BeforeFilterFunctions.rewritePath(BifrostConstants.Routes.TEST_LOGIN,
+//									BifrostConstants.Routes.API_AUTH_LOGIN));
+//				})
+//				.before(req -> ServerRequest
+//						.from(req)
+//						.header(BifrostConstants.Headers.GATEWAY, BifrostConstants.Headers.GATEWAY_NAME)
+//						.build())
+//				.after((req, res)->{
+//					res
+//						.headers()
+//						.add(BifrostConstants.Headers.GATEWAY, BifrostConstants.Headers.GATEWAY_NAME);
+//					return res;
+//				})
+//				.build();
+//	}
 
 	public RouterFunction<ServerResponse> registerFlashRoutes() {
 		return null;
 	}
 
 	public RouterFunction<ServerResponse> buildPublicHeimdallRoutes(LoginJwtChecker jwtChecker,
-			@Value("${" + BifrostConstants.Properties.REGISTERED_SERVICES + "}") Set<String> validServices) {
+			List<String> validServices) {
 		return RouterFunctions.route()
 				.path(BifrostConstants.Routes.SERVICE_LOGIN, loginBuilder -> {
 					loginBuilder.POST(BifrostConstants.Routes.ROOT, RequestPredicates.accept(MediaType.APPLICATION_JSON),HandlerFunctions.http())
@@ -258,7 +258,12 @@ public class BifrostApplication {
 				})
 				.before(BeforeFilterFunctions.uri(BifrostConstants.Routes.HEIMDALL_URI))
 				// Filters the invalid service names and fwds only if service name is valid
-				.filter((req, next)->{
+				.filter(registeredServicesFilter(validServices))
+				.build();
+	}
+
+	private HandlerFilterFunction<ServerResponse, ServerResponse> registeredServicesFilter(List<String> validServices) {
+		return (req, next)->{
 					String serviceName = UriComponentsBuilder
 							.fromPath(req.path())
 							.build()
@@ -267,9 +272,8 @@ public class BifrostApplication {
 					if(!validServices.contains(serviceName)) {
 						return ServerResponse.badRequest().build();
 					}
-					return next.handle(req);
-				})
-				.build();
+						return next.handle(req);
+				};
 	}
 
 	public RouterFunction<ServerResponse> buildPrivateHeimdallRoutes() {
@@ -278,7 +282,7 @@ public class BifrostApplication {
 					refreshBuilder.GET(BifrostConstants.Routes.ROOT,HandlerFunctions.http())
 							.filter((req, next)->{
 								if(req.cookies().containsKey(BifrostConstants.Cookies.REFRESH_TOKEN)){
-									next.handle(req);
+									return next.handle(req);
 								}
 								return ServerResponse.status(HttpStatus.UNAUTHORIZED).build();
 							})
@@ -311,8 +315,8 @@ public class BifrostApplication {
 
 	@Bean
 	public RouterFunction<ServerResponse> registerAllRoutes(LoginJwtChecker jwtChecker,
-			@Value("${" + BifrostConstants.Properties.REGISTERED_SERVICES + "}") Set<String> validServices) {
+			BifrostProperties bifrostProperties) {
 		return buildPrivateHeimdallRoutes()
-				.and(buildPublicHeimdallRoutes(jwtChecker, validServices));
+				.and(buildPublicHeimdallRoutes(jwtChecker, bifrostProperties.getRegisteredServices()));
 	}
 }
