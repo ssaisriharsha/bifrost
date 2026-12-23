@@ -78,4 +78,8 @@ public class JwtValidationService {
     public String extractUsername(Claims claims) {
         return claims.getSubject();
     }
+
+    public String extractSid(Claims jwtClaims) {
+        return jwtClaims.get("sid", String.class);
+    }
 }

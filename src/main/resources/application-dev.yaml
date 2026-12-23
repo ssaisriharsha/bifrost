@@ -29,3 +29,9 @@ logging:
     org.springframework.security: DEBUG
     org.springframework.web: DEBUG
     org.springframework.cloud: DEBUG
+
+bifrost:
+  registered-services:
+    - heimdall
+    - flash
+    - brook
