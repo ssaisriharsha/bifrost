@@ -169,7 +169,6 @@ public class BifrostApplication {
 		return script;
 	}
 
-	@Bean
 //	public RouterFunction<ServerResponse> registerRoutes(LoginJwtChecker jwtChecker, JwtValidationService jwtValidationService) {
 //		return RouterFunctions.route()
 //				.path(BifrostConstants.Routes.FLASH, builder
@@ -316,7 +315,15 @@ public class BifrostApplication {
 	@Bean
 	public RouterFunction<ServerResponse> registerAllRoutes(LoginJwtChecker jwtChecker,
 			BifrostProperties bifrostProperties) {
-		return buildPrivateHeimdallRoutes()
-				.and(buildPublicHeimdallRoutes(jwtChecker, bifrostProperties.getRegisteredServices()));
+		return RouterFunctions.route()
+				.add(buildPrivateHeimdallRoutes())
+				.add(buildPublicHeimdallRoutes(jwtChecker, bifrostProperties.getRegisteredServices()))
+				.before(headerModifier::addRequestIdHeader)
+				.before(headerModifier::addGatewayHeader)
+				.after((req, res)->
+						ServerResponse.from(res)
+								.header(BifrostConstants.Headers.GATEWAY,
+										BifrostConstants.Headers.GATEWAY_NAME).build())
+				.build();
 	}
 }

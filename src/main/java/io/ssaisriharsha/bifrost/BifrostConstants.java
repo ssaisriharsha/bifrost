@@ -47,6 +47,7 @@ public final class BifrostConstants {
         public static final String BIFROST_PREFIX = "x-bifrost-";
         public static final String GATEWAY_NAME = "Bifrost";
         public static final String FLASH_AUDIENCE = "flash";
+        public static final String REQUEST_ID_HEADER = BIFROST_PREFIX + "request-id";
 
         private Headers() {
         }
